@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ROMAN, chordNames } from "../music";
 
-export default function ChordChips({ keyData }) {
+export default function ChordChips({ keyData, onPlay }) {
   const [active, setActive] = useState(0);
 
   return (
@@ -9,7 +9,10 @@ export default function ChordChips({ keyData }) {
       {chordNames(keyData).map((c, d) => (
         <button
           key={d}
-          onClick={() => setActive(d)}
+          onClick={() => {
+            setActive(d);
+            onPlay(d);
+          }}
           className={
             "rounded-[10px] border pb-2 pt-2 " +
             (d === active ? "border-[#e6b45a] bg-[#f9ecd0]" : "border-transparent bg-[#f1eee6]")
