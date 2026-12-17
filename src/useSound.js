@@ -4,15 +4,13 @@ import { STEPS, degreeSemis } from "./music";
 
 export default function useSound() {
   const sampler = useRef(null);
-  const synth = useRef(null);
   const timers = useRef([]);
   const [status, setStatus] = useState("Loading grand piano...");
   const [flashing, setFlashing] = useState([]); // pitch classes lit orange
 
   useEffect(() => {
-    synth.current = new Tone.PolySynth(Tone.Synth).toDestination();
-    synth.current.volume.value = -8;
-    sampler.current = new Tone.Sampler({
+    let cancelled = false;
+    const s = new Tone.Sampler({
       urls: {
         A2: "A2.mp3", C3: "C3.mp3", "D#3": "Ds3.mp3", "F#3": "Fs3.mp3",
         A3: "A3.mp3", C4: "C4.mp3", "D#4": "Ds4.mp3", "F#4": "Fs4.mp3",
@@ -20,14 +18,21 @@ export default function useSound() {
         A5: "A5.mp3",
       },
       baseUrl: "https://tonejs.github.io/audio/salamander/",
-      release: 1,
-      onload: () => setStatus("Grand piano ready"),
+      release: 1.2,
+      onload: () => {
+        if (!cancelled) setStatus("Grand piano ready");
+      },
     }).toDestination();
+    sampler.current = s;
+
+    Tone.loaded().catch(() => {
+      if (!cancelled) setStatus("Couldn't load the piano sounds. Check your internet and refresh.");
+    });
 
     return () => {
+      cancelled = true;
       timers.current.forEach(clearTimeout);
-      sampler.current.dispose();
-      synth.current.dispose();
+      s.dispose();
     };
   }, []);
 
@@ -36,37 +41,42 @@ export default function useSound() {
     setTimeout(() => setFlashing((f) => f.filter((x) => x !== pc)), 280);
   }
 
-  function hit(midi, when, dur) {
+  // Wait for the tap to unlock audio AND for the piano recordings to load
+  async function ready() {
+    await Tone.start();
+    await Tone.loaded();
+  }
+
+  function hit(midi, when, dur, velocity) {
     const note = Tone.Frequency(midi, "midi").toNote();
-    if (sampler.current.loaded) sampler.current.triggerAttackRelease(note, dur, when);
-    else synth.current.triggerAttackRelease(note, Math.min(dur, 0.4), when);
+    sampler.current.triggerAttackRelease(note, dur, when, velocity);
   }
 
   async function playScale(key) {
-    await Tone.start(); // browsers need a tap before sound is allowed
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    await ready();
     const t0 = Tone.now() + 0.05;
     STEPS.concat([12]).forEach((s, i) => {
-      hit(60 + key.pc + s, t0 + i * 0.35, 0.9);
-      timers.current.push(setTimeout(() => flash((key.pc + s) % 12), 60 + i * 350));
+      hit(60 + key.pc + s, t0 + i * 0.4, 1.4, 0.7);
+      timers.current.push(setTimeout(() => flash((key.pc + s) % 12), 60 + i * 400));
     });
   }
 
   async function playChord(key, d) {
-    await Tone.start();
+    await ready();
     const t0 = Tone.now() + 0.05;
-    [d, d + 2, d + 4].forEach((k) => {
+    [d, d + 2, d + 4].forEach((k, i) => {
       const semis = degreeSemis(k);
-      hit(60 + key.pc + semis, t0, 1.6);
+      hit(60 + key.pc + semis, t0 + i * 0.03, 2.2, 0.6); // tiny stagger sounds more natural
       flash((key.pc + semis) % 12);
     });
   }
 
   async function playNote(pc) {
-    await Tone.start();
     flash(pc);
-    hit(60 + pc, Tone.now() + 0.02, 1.2);
+    await ready();
+    hit(60 + pc, Tone.now() + 0.02, 1.8, 0.75);
   }
 
   return { status, flashing, playScale, playChord, playNote };
