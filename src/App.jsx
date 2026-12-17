@@ -5,6 +5,7 @@ import Wheel from "./components/Wheel";
 import KeyInfo from "./components/KeyInfo";
 import ChordChips from "./components/ChordChips";
 import Piano from "./components/Piano";
+import Quiz from "./components/Quiz";
 
 export default function App() {
   const [selected, setSelected] = useState(0); // index into KEYS
@@ -46,6 +47,7 @@ export default function App() {
         <span className="mr-2.5 text-amber">▶</span>Play Scale
       </button>
 
+      <Quiz />
       <p className="mt-3 text-center text-xs text-muted">{sound.status}</p>
     </main>
   );
